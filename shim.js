@@ -1183,10 +1183,7 @@
     box.innerHTML = out;
   }
   function load() {
-    fetch(API + '/rest/v1/messages?select=name,message,created_at&order=created_at.desc&limit=50', { headers: HDR })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(paint)
-      .catch(function () { paint([]); });
+    /* messages are stored for the owner only; nothing is listed on the page */
   }
   function note(f, msg, ok) {
     var b = f.querySelector('button');
@@ -1221,15 +1218,12 @@
       if (!r.ok) throw new Error('bad');
       note(f, 'Thanks, your message was sent.', true); if (window.yStartCooldown) window.yStartCooldown('msg');
       [nEl, eEl, mEl].forEach(function (el) { if (el) el.value = ''; });
-      prepend({ name: name, message: message, created_at: new Date().toISOString() });
-      setTimeout(load, 1500);
+      /* stored only; no list on the page */
     }).catch(function () {
       note(f, 'Something went wrong. Please try again later.', false);
     }).then(function () { BUSY = false; });
   }, true);
-  setInterval(function () {
-    if (!document.getElementById('y-messages') && document.querySelector('form textarea[name="message"]')) load();
-  }, 1200);
+  /* no messages list on the page */
 })();
 
 /* ------------------------------------------------------------------
