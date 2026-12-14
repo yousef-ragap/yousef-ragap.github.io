@@ -1062,7 +1062,7 @@
     fetch(API + '/rest/v1/comments', { method: 'POST', headers: HDR, body: JSON.stringify(body) })
       .then(function (r) {
         if (!r.ok) throw new Error('bad');
-        note(f, 'Thanks, your comment was sent.', true);
+        note(f, 'Thanks, your comment was sent.', true); if (window.yStartCooldown) window.yStartCooldown('comment');
         for (var i = 0; i < els.length; i++) { if (els[i].tagName === 'TEXTAREA' || els[i].type === 'text') els[i].value = ''; }
         PHOTO = null;
         load();
@@ -1194,7 +1194,7 @@
       body: JSON.stringify({ name: name.slice(0, 80), email: email.slice(0, 120), message: message.slice(0, 2000) })
     }).then(function (r) {
       if (!r.ok) throw new Error('bad');
-      note(f, 'Thanks, your message was sent.', true);
+      note(f, 'Thanks, your message was sent.', true); if (window.yStartCooldown) window.yStartCooldown('msg');
       [nEl, eEl, mEl].forEach(function (el) { if (el) el.value = ''; });
       load();
     }).catch(function () {
@@ -1248,7 +1248,7 @@
       body: JSON.stringify({ name: name.slice(0, 80), comment: comment.slice(0, 2000) })
     }).then(function (r) {
       if (!r.ok) throw new Error('bad');
-      note(f, 'Thanks, your comment was sent.', true);
+      note(f, 'Thanks, your comment was sent.', true); if (window.yStartCooldown) window.yStartCooldown('comment');
       ta.value = '';
       for (var j = 0; j < ins.length; j++) { if (ins[j].name !== 'website') ins[j].value = ''; }
       window.dispatchEvent(new Event('y-comments-refresh'));
@@ -1287,7 +1287,7 @@
       body: JSON.stringify({ name: name.slice(0, 80), comment: comment.slice(0, 2000) })
     }).then(function (r) {
       if (!r.ok) throw new Error('bad');
-      note(f, 'Thanks, your comment was sent.', true);
+      note(f, 'Thanks, your comment was sent.', true); if (window.yStartCooldown) window.yStartCooldown('comment');
       ta.value = '';
       for (var j = 0; j < ins.length; j++) { if (ins[j].name !== 'website') ins[j].value = ''; }
       window.dispatchEvent(new Event('y-comments-refresh'));
@@ -1295,4 +1295,64 @@
       note(f, 'Something went wrong. Please try again later.', false);
     }).then(function () { BUSY = false; });
   }, true);
+})();
+
+/* ------------------------------------------------------------------
+   120s cooldown after a successful send, per form, persisted so a
+   reload inside the window keeps counting down.
+   ------------------------------------------------------------------ */
+(function () {
+  var SECS = 120;
+  function formFor(kind) {
+    if (kind === 'msg') {
+      var ta = document.querySelector('form textarea[name="message"]');
+      return ta ? ta.closest('form') : null;
+    }
+    var forms = document.querySelectorAll('form');
+    for (var i = 0; i < forms.length; i++) {
+      var t = forms[i].querySelector('textarea');
+      if (t && /comment/i.test(t.placeholder || '')) return forms[i];
+    }
+    return null;
+  }
+  function btnFor(kind) {
+    var f = formFor(kind);
+    if (!f) return null;
+    var bs = f.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) {
+      if (/send message|send comment|send again|thanks/i.test(bs[i].textContent || '')) return bs[i];
+    }
+    return null;
+  }
+  function setLabel(b, txt) {
+    var s = b.querySelector('span');
+    if (s && s.children.length === 0) s.textContent = txt;
+    else b.textContent = txt;
+  }
+  function left(kind) {
+    var last = 0;
+    try { last = parseInt(localStorage.getItem('y-cd-' + kind) || '0', 10) || 0; } catch (e) { last = 0; }
+    return Math.ceil((last + SECS * 1000 - Date.now()) / 1000);
+  }
+  function tick(kind) {
+    var b = btnFor(kind);
+    if (!b) return;
+    var n = left(kind);
+    var counting = /send again in/i.test(b.textContent || '');
+    if (n > 0) {
+      b.disabled = true;
+      b.style.opacity = '.6';
+      setLabel(b, 'Send again in ' + n + 's');
+    } else if (counting) {
+      b.disabled = false;
+      b.style.opacity = '';
+      setLabel(b, kind === 'msg' ? 'Send message' : 'Send comment');
+    }
+  }
+  window.yStartCooldown = function (kind) {
+    try { localStorage.setItem('y-cd-' + kind, String(Date.now())); } catch (e) {}
+    tick(kind);
+  };
+  setInterval(function () { tick('msg'); tick('comment'); }, 1000);
+  window.addEventListener('load', function () { tick('msg'); tick('comment'); });
 })();
