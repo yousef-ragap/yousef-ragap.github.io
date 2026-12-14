@@ -1204,6 +1204,7 @@
     if (!mEl || !eEl) return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (window.__yLockScroll) window.__yLockScroll();
     if (BUSY) return;
     var nEl = f.querySelector('input[name="name"]');
     var name = (nEl && nEl.value || '').trim();
@@ -1291,6 +1292,7 @@
     if (!f || f.tagName !== 'FORM' || !isCommentForm(f)) return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (window.__yLockScroll) window.__yLockScroll();
     if (BUSY) return;
     var ta = f.querySelector('textarea');
     var ins = f.querySelectorAll('input[type=text]');
@@ -1412,6 +1414,7 @@
     if (!b) return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (window.__yLockScroll) window.__yLockScroll();
     var id = parseInt(b.getAttribute('data-y-del'), 10);
     if (!id) return;
     b.style.opacity = '.4';
@@ -1441,23 +1444,5 @@
     [80, 200, 400, 700, 1200, 1800].forEach(function (ms) { setTimeout(pin, ms); });
   }
   window.__yLockScroll = lock;
-  document.addEventListener('click', function (ev) {
-    var t = ev.target;
-    var b = t && t.closest ? t.closest('button') : null;
-    if (!b) return;
-    if (!/send comment|send message|send again|delete comment/i.test(b.textContent || b.getAttribute('title') || '')) return;
-    var f = b.closest('form');
-    if (!f && !b.getAttribute('data-y-del')) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-    lock();
-  }, true);
-  document.addEventListener('submit', function (ev) {
-    if (!ev.target || ev.target.tagName !== 'FORM') return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-    lock();
-  }, true);
+  /* handlers call window.__yLockScroll() themselves */
 })();
