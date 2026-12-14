@@ -1217,7 +1217,7 @@
       body: JSON.stringify({ name: name.slice(0, 80), email: email.slice(0, 120), message: message.slice(0, 2000) })
     }).then(function (r) {
       if (!r.ok) throw new Error('bad');
-      note(f, 'Thanks, your message was sent.', true); if (window.yStartCooldown) window.yStartCooldown('msg');
+      if (window.__ySwal) window.__ySwal('Thanks!', 'Your message was sent successfully.'); if (window.yStartCooldown) window.yStartCooldown('msg');
       [nEl, eEl, mEl].forEach(function (el) { if (el) el.value = ''; });
       /* stored only; no list on the page */
     }).catch(function () {
@@ -1445,4 +1445,38 @@
   }
   window.__yLockScroll = lock;
   /* handlers call window.__yLockScroll() themselves */
+})();
+
+/* ------------------------------------------------------------------
+   Send confirmation for the contact form, matching the reference site:
+   a centred white dialog with a green check, a bold title, a line of
+   text and a blue OK button, over a dimmed backdrop.
+   ------------------------------------------------------------------ */
+(function () {
+  window.__ySwal = function (title, text) {
+    var old = document.getElementById('y-swal');
+    if (old) old.parentNode.removeChild(old);
+    var wrap = document.createElement('div');
+    wrap.id = 'y-swal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);padding:16px;animation:y-fade .15s ease-out';
+    var st = document.createElement('style');
+    st.textContent = '@keyframes y-fade{from{opacity:0}to{opacity:1}}@keyframes y-pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}';
+    wrap.appendChild(st);
+    var card = document.createElement('div');
+    card.style.cssText = 'background:#fff;border-radius:5px;width:min(512px,100%);padding:0 0 20px;text-align:center;font-family:inherit;animation:y-pop .18s ease-out';
+    card.innerHTML =
+      '<div style="display:flex;justify-content:center;padding-top:24px">' +
+        '<div style="width:80px;height:80px;border-radius:50%;border:4px solid #a5dc86;display:flex;align-items:center;justify-content:center;box-sizing:border-box">' +
+          '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#a5dc86" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>' +
+        '</div>' +
+      '</div>' +
+      '<h2 style="margin:20px 24px 0;font-size:30px;line-height:1.2;font-weight:600;color:#545454">' + title + '</h2>' +
+      '<p style="margin:14px 24px 0;font-size:18px;line-height:1.45;color:#545454">' + text + '</p>' +
+      '<button type="button" id="y-swal-ok" style="margin:22px auto 0;display:inline-block;background:#2c67ed;color:#fff;border:0;border-radius:4px;padding:10px 24px;font-size:16px;font-weight:500;cursor:pointer">OK</button>';
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+    var close = function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); };
+    card.querySelector('#y-swal-ok').addEventListener('click', close);
+    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) close(); });
+  };
 })();
