@@ -1330,9 +1330,20 @@
     if (s && s.children.length === 0) s.textContent = txt;
     else b.textContent = txt;
   }
+  var mem = {};
+  function getTs(kind) {
+    try {
+      var v = localStorage.getItem('y-cd-' + kind);
+      if (v) { mem[kind] = parseInt(v, 10) || 0; }
+    } catch (e) {}
+    return mem[kind] || 0;
+  }
+  function setTs(kind, ts) {
+    mem[kind] = ts;
+    try { localStorage.setItem('y-cd-' + kind, String(ts)); } catch (e) {}
+  }
   function left(kind) {
-    var last = 0;
-    try { last = parseInt(localStorage.getItem('y-cd-' + kind) || '0', 10) || 0; } catch (e) { last = 0; }
+    var last = getTs(kind);
     return Math.ceil((last + SECS * 1000 - Date.now()) / 1000);
   }
   function tick(kind) {
@@ -1351,7 +1362,7 @@
     }
   }
   window.yStartCooldown = function (kind) {
-    try { localStorage.setItem('y-cd-' + kind, String(Date.now())); } catch (e) {}
+    setTs(kind, Date.now());
     tick(kind);
   };
   setInterval(function () { tick('msg'); tick('comment'); }, 1000);
