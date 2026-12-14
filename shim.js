@@ -1132,6 +1132,30 @@
     anchor.appendChild(box);
     return box;
   }
+  function rowHtml(r) {
+    var initial = esc((r.name || '?').trim().charAt(0).toUpperCase());
+    return '<div style="padding:14px 0;border-bottom:1px solid rgba(228,228,231,.8)">' +
+      '<div style="display:flex;align-items:flex-start;gap:12px">' +
+      '<div style="width:36px;height:36px;border-radius:9999px;background:#f4f4f5;color:#52525b;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto">' + initial + '</div>' +
+      '<div style="flex:1 1 auto;min-width:0">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+      '<span style="font-size:14px;font-weight:600;color:#18181b">' + esc(r.name) + '</span>' +
+      '<span style="font-size:12px;color:#52525b;white-space:nowrap">' + ago(r.created_at) + '</span>' +
+      '</div>' +
+      '<p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:#3f3f46;word-break:break-word">' + esc(r.message) + '</p>' +
+      '</div></div></div>';
+  }
+  function prepend(row) {
+    var f = document.querySelector('form textarea[name="message"]');
+    if (!f) return;
+    f = f.closest('form') || f;
+    var box = host(f);
+    var first = box.firstElementChild;
+    if (first && /No messages yet/.test(first.textContent || '')) box.innerHTML = '';
+    var tmp = document.createElement('div');
+    tmp.innerHTML = rowHtml(row);
+    box.insertBefore(tmp.firstChild, box.firstChild);
+  }
   function paint(rows) {
     var f = document.querySelector('form textarea[name="message"]');
     if (!f) return;
@@ -1197,7 +1221,8 @@
       if (!r.ok) throw new Error('bad');
       note(f, 'Thanks, your message was sent.', true); if (window.yStartCooldown) window.yStartCooldown('msg');
       [nEl, eEl, mEl].forEach(function (el) { if (el) el.value = ''; });
-      load();
+      prepend({ name: name, message: message, created_at: new Date().toISOString() });
+      setTimeout(load, 1500);
     }).catch(function () {
       note(f, 'Something went wrong. Please try again later.', false);
     }).then(function () { BUSY = false; });
