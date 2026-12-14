@@ -1094,6 +1094,7 @@
     }
   }
   document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { wire(); load(); }, 700); });
+  window.addEventListener('y-comments-refresh', function () { load(); });
   setInterval(function () { wire(); host(); }, 900);
   setInterval(load, 20000);
 })();
@@ -1203,4 +1204,60 @@
   setInterval(function () {
     if (!document.getElementById('y-messages') && document.querySelector('form textarea[name="message"]')) load();
   }, 1200);
+})();
+
+/* ------------------------------------------------------------------
+   Comment form: capture-phase submit so the bundle's own formsubmit
+   post never runs, even after React swaps the form node.
+   ------------------------------------------------------------------ */
+(function () {
+  var API = 'https://cawwkmccsefqghdreipv.supabase.co';
+  var KEY = 'sb_publishable_Qecw882BAPu-qQmkMmauyg_kZ1JScxP';
+  var HDR = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+  var BUSY = false;
+  function note(f, msg, ok) {
+    var b = f.querySelector('button');
+    var el = f.querySelector('[data-y-cnote]');
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute('data-y-cnote', '1');
+      el.style.cssText = 'margin:8px 0 0;font-size:14px;line-height:1.4;' + (ok ? 'color:#15803d' : 'color:#b91c1c');
+      if (b && b.parentElement) b.parentElement.appendChild(el); else f.appendChild(el);
+    }
+    el.textContent = msg;
+  }
+  function isCommentForm(f) {
+    var ta = f.querySelector('textarea');
+    if (!ta) return false;
+    return /comment/i.test(ta.placeholder || '') || !!f.querySelector('input[type=file]');
+  }
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f || f.tagName !== 'FORM' || !isCommentForm(f)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (BUSY) return;
+    var ta = f.querySelector('textarea');
+    var ins = f.querySelectorAll('input[type=text]');
+    var name = '';
+    for (var i = 0; i < ins.length; i++) {
+      if (ins[i].name === 'website') continue;
+      if ((ins[i].value || '').trim()) { name = ins[i].value.trim(); break; }
+    }
+    var comment = (ta.value || '').trim();
+    if (!name || !comment) { note(f, 'Add your name and a comment first.', false); return; }
+    BUSY = true;
+    fetch(API + '/rest/v1/comments', {
+      method: 'POST', headers: HDR,
+      body: JSON.stringify({ name: name.slice(0, 80), comment: comment.slice(0, 2000) })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('bad');
+      note(f, 'Thanks, your comment was sent.', true);
+      ta.value = '';
+      for (var j = 0; j < ins.length; j++) { if (ins[j].name !== 'website') ins[j].value = ''; }
+      window.dispatchEvent(new Event('y-comments-refresh'));
+    }).catch(function () {
+      note(f, 'Something went wrong. Please try again later.', false);
+    }).then(function () { BUSY = false; });
+  }, true);
 })();
