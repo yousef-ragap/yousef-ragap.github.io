@@ -1132,6 +1132,30 @@
     anchor.appendChild(box);
     return box;
   }
+  function rowHtml(r) {
+    var initial = esc((r.name || '?').trim().charAt(0).toUpperCase());
+    return '<div style="padding:14px 0;border-bottom:1px solid rgba(228,228,231,.8)">' +
+      '<div style="display:flex;align-items:flex-start;gap:12px">' +
+      '<div style="width:36px;height:36px;border-radius:9999px;background:#f4f4f5;color:#52525b;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto">' + initial + '</div>' +
+      '<div style="flex:1 1 auto;min-width:0">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+      '<span style="font-size:14px;font-weight:600;color:#18181b">' + esc(r.name) + '</span>' +
+      '<span style="font-size:12px;color:#52525b;white-space:nowrap">' + ago(r.created_at) + '</span>' +
+      '</div>' +
+      '<p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:#3f3f46;word-break:break-word">' + esc(r.message) + '</p>' +
+      '</div></div></div>';
+  }
+  function prepend(row) {
+    var f = document.querySelector('form textarea[name="message"]');
+    if (!f) return;
+    f = f.closest('form') || f;
+    var box = host(f);
+    var first = box.firstElementChild;
+    if (first && /No messages yet/.test(first.textContent || '')) box.innerHTML = '';
+    var tmp = document.createElement('div');
+    tmp.innerHTML = rowHtml(row);
+    box.insertBefore(tmp.firstChild, box.firstChild);
+  }
   function paint(rows) {
     var f = document.querySelector('form textarea[name="message"]');
     if (!f) return;
@@ -1197,7 +1221,8 @@
       if (!r.ok) throw new Error('bad');
       note(f, 'Thanks, your message was sent.', true); if (window.yStartCooldown) window.yStartCooldown('msg');
       [nEl, eEl, mEl].forEach(function (el) { if (el) el.value = ''; });
-      load();
+      prepend({ name: name, message: message, created_at: new Date().toISOString() });
+      setTimeout(load, 1500);
     }).catch(function () {
       note(f, 'Something went wrong. Please try again later.', false);
     }).then(function () { BUSY = false; });
@@ -1402,4 +1427,43 @@
       .catch(function () { b.style.opacity = ''; });
   }, true);
   setTimeout(function () { window.dispatchEvent(new Event('y-comments-refresh')); }, 1200);
+})();
+
+/* ------------------------------------------------------------------
+   Keep the page still while a form submits: mobile browsers jump or
+   reset the scroll when the button's form submits and the card grows.
+   This pins the scroll position across the async insert and the list
+   repaint, and blocks the native submit path entirely.
+   ------------------------------------------------------------------ */
+(function () {
+  var y = null;
+  function pin() {
+    if (y === null) return;
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+  }
+  function lock() {
+    y = window.scrollY;
+    requestAnimationFrame(pin);
+    [80, 200, 400, 700, 1200, 1800].forEach(function (ms) { setTimeout(pin, ms); });
+  }
+  window.__yLockScroll = lock;
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var b = t && t.closest ? t.closest('button') : null;
+    if (!b) return;
+    if (!/send comment|send message|send again|delete comment/i.test(b.textContent || b.getAttribute('title') || '')) return;
+    var f = b.closest('form');
+    if (!f && !b.getAttribute('data-y-del')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    lock();
+  }, true);
+  document.addEventListener('submit', function (ev) {
+    if (!ev.target || ev.target.tagName !== 'FORM') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    lock();
+  }, true);
 })();
