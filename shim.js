@@ -1004,6 +1004,7 @@
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
         '<span style="font-size:14px;font-weight:600;color:#18181b">' + esc(r.name) + '</span>' +
         '<span style="font-size:12px;color:#52525b;white-space:nowrap">' + ago(r.created_at) + '</span>' +
+        (window.__yOwner ? '<button data-y-del="' + r.id + '" title="Delete comment" aria-label="Delete comment" style="background:none;border:0;padding:2px 0 0 8px;margin:0;cursor:pointer;color:#a1a1aa;line-height:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' : '') +
         '</div>' +
         '<p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:#3f3f46;word-break:break-word">' + esc(r.comment) + '</p>' +
         '</div></div></div>';
@@ -1011,7 +1012,7 @@
     h.innerHTML = out;
   }
   function load() {
-    fetch(API + '/rest/v1/comments?select=name,comment,avatar_url,created_at&order=created_at.desc&limit=50', { headers: HDR })
+    fetch(API + '/rest/v1/comments?select=id,name,comment,avatar_url,created_at&order=created_at.desc&limit=50', { headers: HDR })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(paint)
       .catch(function () { paint([]); });
@@ -1355,4 +1356,39 @@
   };
   setInterval(function () { tick('msg'); tick('comment'); }, 1000);
   window.addEventListener('load', function () { tick('msg'); tick('comment'); });
+})();
+
+/* ------------------------------------------------------------------
+   Owner mode: ?admin=<token> is remembered in localStorage; while it
+   is set, each comment gets a small trash button that calls the
+   del_comment RPC with the token. The token is never shipped in the
+   page source; it is only what he pastes in the URL once.
+   ------------------------------------------------------------------ */
+(function () {
+  var API = 'https://cawwkmccsefqghdreipv.supabase.co';
+  var KEY = 'sb_publishable_Qecw882BAPu-qQmkMmauyg_kZ1JScxP';
+  var HDR = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+  var tok = null;
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('admin')) localStorage.setItem('y-owner', q.get('admin'));
+    tok = localStorage.getItem('y-owner');
+  } catch (e) { tok = null; }
+  if (!tok) return;
+  window.__yOwner = true;
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var b = t && t.closest ? t.closest('[data-y-del]') : null;
+    if (!b) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var id = parseInt(b.getAttribute('data-y-del'), 10);
+    if (!id) return;
+    b.style.opacity = '.4';
+    fetch(API + '/rest/v1/rpc/del_comment', { method: 'POST', headers: HDR, body: JSON.stringify({ cid: id, tok: tok }) })
+      .then(function (r) { return r.ok ? r.json() : 0; })
+      .then(function () { window.dispatchEvent(new Event('y-comments-refresh')); })
+      .catch(function () { b.style.opacity = ''; });
+  }, true);
+  setTimeout(function () { window.dispatchEvent(new Event('y-comments-refresh')); }, 1200);
 })();
