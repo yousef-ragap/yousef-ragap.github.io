@@ -6,7 +6,7 @@
   var cache = {};
   function rows(t) {
     if (!cache[t]) {
-      cache[t] = fetch('/data/' + t + '.json', { cache: 'no-store' })
+      cache[t] = fetch('data/' + t + '.json', { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : []; })
         .catch(function () { return []; });
     }
@@ -264,7 +264,7 @@
   var GF_FOLDER_FORCE_SHOW = { Certificates: false, Awards: false };
   var gfFolderRows = { Certificates: null, Awards: null };
   (function gfLoadFolderFlags() {
-    var pairs = [['Certificates', '/data/certificates.json'], ['Awards', '/data/awards.json']];
+    var pairs = [['Certificates', 'data/certificates.json'], ['Awards', 'data/awards.json']];
     for (var i = 0; i < pairs.length; i++) {
       (function (name, url) {
         try {
@@ -343,7 +343,7 @@
       if (projectsBtn.parentElement) projectsBtn.parentElement.style.justifyContent = '';
     }
     /* any card in the strip still showing a reference upload is theirs: hide it */
-    var imgs = document.querySelectorAll('img[src*="/uploads/"]');
+    var imgs = document.querySelectorAll('img[src*="uploads/"]');
     for (var k = 0; k < imgs.length; k++) {
       var card = imgs[k].closest('.group') || imgs[k].closest('a');
       if (!card) continue;
@@ -553,12 +553,12 @@
 
   /* the Find Me photo and the About portrait are hard-coded to their storage bucket in
      the bundle; point any of their storage images at ours */
-  var MAP = { 'profile-images': '/img/findme.jpg' };
+  var MAP = { 'profile-images': 'img/findme.jpg' };
   function fix(im) {
     var s = im.getAttribute('src') || '';
     if (s.indexOf('supabase.co/storage') < 0) return;
     var key = s.indexOf('/profile-images/') >= 0 ? 'profile-images' : null;
-    im.setAttribute('src', key ? MAP[key] : '/Photo.webp');
+    im.setAttribute('src', key ? MAP[key] : 'Photo.webp');
   }
   function scan() {
     var imgs = document.images;
@@ -608,7 +608,7 @@
       layer.setAttribute('aria-hidden', 'true');
       layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:20;opacity:0;';
       var sp = document.createElement('img');
-      sp.src = '/PhotoSpiderman.webp';
+      sp.src = 'PhotoSpiderman.webp';
       sp.alt = '';
       sp.decoding = 'async';
       sp.className = 'w-full h-full object-contain object-bottom';
@@ -699,7 +699,7 @@
   }
   function load() {
     if (ROWS) return Promise.resolve(ROWS);
-    return fetch('/data/projects.json', { cache: 'no-store' })
+    return fetch('data/projects.json', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (rows) { ROWS = Array.isArray(rows) ? rows : []; return ROWS; })
       .catch(function () { ROWS = []; return ROWS; });
@@ -1097,4 +1097,110 @@
   setInterval(function () { wire(); host(); }, 900);
   setInterval(load, 20000);
 })();
+})();
+
+/* ------------------------------------------------------------------
+   Contact form -> Supabase messages, with the sent messages listed
+   under the form in the same styling as the comments list.
+   ------------------------------------------------------------------ */
+(function () {
+  var API = 'https://cawwkmccsefqghdreipv.supabase.co';
+  var KEY = 'sb_publishable_Qecw882BAPu-qQmkMmauyg_kZ1JScxP';
+  var HDR = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+  var BUSY = false;
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function ago(iso) {
+    var t = Date.parse(iso || '');
+    if (!t) return '';
+    var s = Math.max(1, Math.floor((Date.now() - t) / 1000));
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+    return Math.floor(s / 86400) + ' d ago';
+  }
+  function host(f) {
+    var box = document.getElementById('y-messages');
+    if (box && box.parentElement) return box;
+    box = document.createElement('div');
+    box.id = 'y-messages';
+    box.style.cssText = 'margin-top:18px';
+    var anchor = f.parentElement || f;
+    anchor.appendChild(box);
+    return box;
+  }
+  function paint(rows) {
+    var f = document.querySelector('form textarea[name="message"]');
+    if (!f) return;
+    f = f.closest('form') || f;
+    var box = host(f);
+    if (!rows || !rows.length) {
+      box.innerHTML = '<div style="padding:14px 0 4px;font-size:14px;color:#71717a">No messages yet.</div>';
+      return;
+    }
+    var out = '';
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var initial = esc((r.name || '?').trim().charAt(0).toUpperCase());
+      out += '<div style="padding:14px 0;border-bottom:1px solid rgba(228,228,231,.8)">' +
+        '<div style="display:flex;align-items:flex-start;gap:12px">' +
+        '<div style="width:36px;height:36px;border-radius:9999px;background:#f4f4f5;color:#52525b;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto">' + initial + '</div>' +
+        '<div style="flex:1 1 auto;min-width:0">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+        '<span style="font-size:14px;font-weight:600;color:#18181b">' + esc(r.name) + '</span>' +
+        '<span style="font-size:12px;color:#52525b;white-space:nowrap">' + ago(r.created_at) + '</span>' +
+        '</div>' +
+        '<p style="margin:2px 0 0;font-size:14px;line-height:1.45;color:#3f3f46;word-break:break-word">' + esc(r.message) + '</p>' +
+        '</div></div></div>';
+    }
+    box.innerHTML = out;
+  }
+  function load() {
+    fetch(API + '/rest/v1/messages?select=name,message,created_at&order=created_at.desc&limit=50', { headers: HDR })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(paint)
+      .catch(function () { paint([]); });
+  }
+  function note(f, msg, ok) {
+    var b = f.querySelector('button');
+    var el = f.querySelector('[data-y-msg-note]');
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute('data-y-msg-note', '1');
+      el.style.cssText = 'margin:8px 0 0;font-size:14px;line-height:1.4;' + (ok ? 'color:#15803d' : 'color:#b91c1c');
+      if (b && b.parentElement) b.parentElement.appendChild(el); else f.appendChild(el);
+    }
+    el.textContent = msg;
+  }
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f || f.tagName !== 'FORM') return;
+    var mEl = f.querySelector('textarea[name="message"]');
+    var eEl = f.querySelector('input[name="email"]');
+    if (!mEl || !eEl) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (BUSY) return;
+    var nEl = f.querySelector('input[name="name"]');
+    var name = (nEl && nEl.value || '').trim();
+    var email = (eEl.value || '').trim();
+    var message = (mEl.value || '').trim();
+    if (!name || !message) { note(f, 'Add your name and a message first.', false); return; }
+    BUSY = true;
+    fetch(API + '/rest/v1/messages', {
+      method: 'POST', headers: HDR,
+      body: JSON.stringify({ name: name.slice(0, 80), email: email.slice(0, 120), message: message.slice(0, 2000) })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('bad');
+      note(f, 'Thanks, your message was sent.', true);
+      [nEl, eEl, mEl].forEach(function (el) { if (el) el.value = ''; });
+      load();
+    }).catch(function () {
+      note(f, 'Something went wrong. Please try again later.', false);
+    }).then(function () { BUSY = false; });
+  }, true);
+  setInterval(function () {
+    if (!document.getElementById('y-messages') && document.querySelector('form textarea[name="message"]')) load();
+  }, 1200);
 })();
